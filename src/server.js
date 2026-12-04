@@ -24,6 +24,7 @@ app.use(helmet({
       'style-src': ["'self'"],
       'img-src': ["'self'", 'data:'],
       'connect-src': ["'self'"],
+      'frame-src': ["'self'", 'https://medvault-sdh4.onrender.com'],
       'frame-ancestors': ["'none'"],
       'upgrade-insecure-requests': cfg.cookieSecure ? [] : null,
     },

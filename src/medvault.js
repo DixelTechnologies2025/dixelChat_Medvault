@@ -1,12 +1,14 @@
 // MedVault integration: chat login is the only login.
 //  - GET /medvault/            -> (chat session required) signs a 60-second token and sends the browser to MedVault's /sso
-//  - everything else under /medvault is forwarded to the MedVault (Flask) service running on MEDVAULT_URL
+//  - everything else under /medvault is forwarded to the MedVault service running on MEDVAULT_URL
 //  - /medvault/s/<token> (doctor share links), /static and /closed stay public, exactly as in the standalone app
 const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const S = require('./security');
 
 const UPSTREAM = new URL(process.env.MEDVAULT_URL || 'http://127.0.0.1:5000');
+const MEDVAULT_ORIGIN = UPSTREAM.origin;
 const SECRET = process.env.MEDVAULT_SSO_SECRET || '';
 const PUBLIC_PREFIXES = ['/s/', '/static/', '/closed', '/sso'];
 
@@ -35,18 +37,29 @@ function proxy(req, res) {
   headers['x-forwarded-host'] = req.get('host');
   headers['x-forwarded-prefix'] = '/medvault';
 
-  const up = http.request({
-    hostname: UPSTREAM.hostname, port: UPSTREAM.port || 80, method: req.method, path: req.url, headers,
+  const isHttps = UPSTREAM.protocol === 'https:';
+  const client = isHttps ? https : http;
+  const port = UPSTREAM.port || (isHttps ? 443 : 80);
+
+  const up = client.request({
+    hostname: UPSTREAM.hostname, port, method: req.method, path: req.url, headers,
   }, (ur) => {
     const out = { ...ur.headers };
     delete out['content-security-policy'];
+    delete out['x-frame-options'];
     res.status(ur.statusCode);
     for (const [k, v] of Object.entries(out)) res.setHeader(k, v);
-    // MedVault pages use inline styles/scripts and Google Fonts, and are shown inside the chat (same origin only).
     res.setHeader('Content-Security-Policy', [
-      "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src https://fonts.gstatic.com", "img-src 'self' data: blob:", "connect-src 'self'",
-      "frame-src 'self'", "frame-ancestors 'self'", "form-action 'self'", "base-uri 'self'",
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src https://fonts.gstatic.com",
+      "img-src 'self' data: blob:",
+      `connect-src 'self' ${MEDVAULT_ORIGIN}`,
+      `frame-src 'self' ${MEDVAULT_ORIGIN}`,
+      `frame-ancestors 'self' ${MEDVAULT_ORIGIN}`,
+      "form-action 'self'",
+      "base-uri 'self'",
     ].join('; '));
     ur.pipe(res);
   });
@@ -59,9 +72,8 @@ function proxy(req, res) {
 
 async function handler(req, res) {
   try {
-    // The parent chat app forbids framing by default; MedVault is intentionally shown in a same-origin iframe.
-    res.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'self'");
-    res.set('X-Frame-Options', 'SAMEORIGIN');
+    res.set('Content-Security-Policy', `default-src 'self'; frame-src 'self' ${MEDVAULT_ORIGIN}; frame-ancestors 'self' ${MEDVAULT_ORIGIN}`);
+    res.removeHeader('X-Frame-Options');
     if (!SECRET) return page(res, 503, 'MedVault is not configured (MEDVAULT_SSO_SECRET missing).');
     const path = req.path;
     if (path === '/' || path === '') {
