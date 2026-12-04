@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Add report · MedVault{% endblock %}
+{% block nav %}<a class="navbtn" href="{{ url_for('dashboard') }}"><svg class="i"><use href="#i-back"/></svg>Back</a>{% endblock %}
+{% block body %}
+<section class="panel">
+  <h2>Add a new report</h2>
+  <p class="sub">PDF or photos are supported. You can select several files at once.</p>
+  <form method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Type of record</label>
+    <div class="cats">
+      {% for k,(ic,en) in cats.items() %}
+      <label class="catpick"><input type="radio" name="category" value="{{ k }}" {{ 'checked' if loop.first }}>
+        <span><svg class="i"><use href="#i-{{ ic }}"/></svg>{{ en }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="two">
+      <div><label for="t">Title <small>(optional)</small></label><input id="t" name="title" placeholder="e.g. Blood sugar test"></div>
+      <div><label for="d">Date</label><input id="d" name="rec_date" type="date" value="{{ today }}"></div>
+    </div>
+    <label for="h">Hospital or doctor <small>(optional)</small></label>
+    <input id="h" name="hospital" placeholder="e.g. Apollo Hospital, Dr. Kumar">
+    <label>Files</label>
+    <label class="drop" id="drop"><svg class="i"><use href="#i-upload"/></svg>
+      <b id="dt">Tap to choose files</b><small>CSV, Excel, PDF, Word, PowerPoint, JPG, PNG up to 30 MB</small>
+      <input name="files" type="file" accept=".csv,.xls,.xlsx,.pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.heic" multiple required hidden onchange="document.getElementById('dt').textContent=this.files.length+' file(s) selected'"></label>
+    <button class="btn lg" type="submit">Save to my records</button>
+  </form>
+</section>
+{% endblock %}

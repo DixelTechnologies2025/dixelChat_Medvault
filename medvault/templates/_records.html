@@ -1,0 +1,29 @@
+<div class="chips">
+  <a class="chip {{ 'on' if not cat }}" href="?">All</a>
+  {% for k,(ic,en) in cats.items() %}<a class="chip {{ 'on' if cat==k }}" href="?cat={{ k }}">{{ en }}</a>{% endfor %}
+</div>
+{% if not rows %}
+<div class="empty"><span><svg class="i"><use href="#i-folder"/></svg></span>
+  <h3>No records yet</h3><p>{% if token %}The patient has not added any records in this category.{% else %}Tap “Add report” to upload your first record.{% endif %}</p></div>
+{% endif %}
+{% for r in rows %}
+{% set link = (url_for('doctor_file', token=token, rid=r.id) if token else url_for('my_file', rid=r.id)) %}
+<div class="rec c-{{ r.category }}" style="animation-delay:{{ loop.index0 * 50 }}ms">
+  <div class="ico"><svg class="i"><use href="#i-{{ cats[r.category][0] }}"/></svg></div>
+  <div class="info">
+    <h3>{{ r.title }}</h3>
+    <p class="meta"><span><svg class="i"><use href="#i-cal"/></svg>{{ r.rec_date|pretty }}</span>
+      {% if r.hospital %}<span><svg class="i"><use href="#i-hosp"/></svg>{{ r.hospital }}</span>{% endif %}
+      <em>{{ cats[r.category][1] }}</em></p>
+  </div>
+  <div class="acts">
+    <a class="btn sm" href="{{ link }}" target="_blank"><svg class="i"><use href="#i-eye"/></svg>View</a>
+    {% if not token %}
+    <form method="post" action="{{ url_for('delete', rid=r.id) }}" onsubmit="return confirm('Delete this record?')">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn sm ghost-danger" title="Delete" aria-label="Delete"><svg class="i"><use href="#i-trash"/></svg></button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}

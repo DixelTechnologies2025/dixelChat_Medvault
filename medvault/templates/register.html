@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Create account · MedVault{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="glass">
+    <span class="badge"><svg class="i"><use href="#i-shield"/></svg>Takes less than a minute</span>
+    <h1>Create your account</h1>
+    <p class="sub">Keep every report, scan and prescription in one safe place.</p>
+    <form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="name">Full name</label>
+      <div class="field"><svg class="i"><use href="#i-user"/></svg>
+        <input id="name" name="name" placeholder="Your name" autofocus required></div>
+      <label for="phone">Phone number</label>
+      <div class="field"><svg class="i"><use href="#i-phone"/></svg>
+        <input id="phone" name="phone" type="tel" inputmode="numeric" placeholder="Enter 10-digit number" required></div>
+      <label for="password">Password (min 8 characters)</label>
+      <div class="field"><svg class="i"><use href="#i-shield"/></svg>
+        <input id="password" name="password" type="password" minlength="8" placeholder="Create a password" autocomplete="new-password" required></div>
+      <button class="btn lg" type="submit">Create account</button>
+    </form>
+    <p class="alt">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · MedVault{% endblock %}
+{% block nav %}<a class="navbtn" href="/chat" onclick="if(window.parent!==window){parent.postMessage('medvault:close',location.origin);return false}"><svg class="i"><use href="#i-back"/></svg>Back to chat</a>{% endblock %}
+{% block body %}
+<section class="hero">
+  <div><p class="eyebrow">Welcome back</p><h1>{{ p.name }}</h1>
+    <p class="lead">Your complete medical history, organised and always up to date.</p></div>
+  <div class="stats">
+    <div class="stat"><b>{{ total }}</b><span>Records</span></div>
+    <div class="stat"><b>{{ active }}</b><span>Active links</span></div>
+  </div>
+</section>
+<div class="actions">
+  <a class="action a1" href="{{ url_for('upload') }}"><span class="ai"><svg class="i"><use href="#i-upload"/></svg></span>
+    <div><h3>Add report</h3><p>Upload prescriptions, lab reports, scans</p></div></a>
+  <a class="action a2" href="{{ url_for('share') }}"><span class="ai"><svg class="i"><use href="#i-share"/></svg></span>
+    <div><h3>Share with doctor</h3><p>Create a secure, view-only link</p></div></a>
+</div>
+<section class="panel">
+  <h2>Medical records</h2>
+  {% set token = None %}
+  {% include "_records.html" %}
+</section>
+{% endblock %}

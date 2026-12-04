@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Sign in · MedVault{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="glass">
+    <span class="badge"><svg class="i"><use href="#i-shield"/></svg>Secure &amp; private</span>
+    <h1>Welcome back</h1>
+    <p class="sub">Sign in with your phone number and password to open your health records.</p>
+    <form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="phone">Phone number</label>
+      <div class="field"><svg class="i"><use href="#i-phone"/></svg>
+        <input id="phone" name="phone" type="tel" inputmode="numeric" placeholder="Enter 10-digit number" autofocus required></div>
+      <label for="password">Password</label>
+      <div class="field"><svg class="i"><use href="#i-shield"/></svg>
+        <input id="password" name="password" type="password" placeholder="Your password" autocomplete="current-password" required></div>
+      <button class="btn lg" type="submit">Sign in</button>
+    </form>
+    <p class="alt">New to MedVault? <a href="{{ url_for('register') }}">Create an account</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Patient records · MedVault{% endblock %}
+{% block nav %}<span class="navbtn static"><svg class="i"><use href="#i-lock"/></svg>Read-only access</span>{% endblock %}
+{% block body %}
+<div id="content">
+  <section class="hero slim">
+    <div><p class="eyebrow">Shared with you</p><h1>{{ p.name }}</h1>
+      <p class="lead">Medical records shared securely by the patient. Latest first.</p></div>
+  </section>
+  <section class="panel">
+    <h2>Medical records</h2>
+    {% include "_records.html" %}
+  </section>
+</div>
+<div class="modal" id="ended" role="dialog" aria-modal="true">
+  <div class="box">
+    <span class="mico"><svg class="i"><use href="#i-lock"/></svg></span>
+    <h2>Access has ended</h2>
+    <p>The patient has stopped sharing these records. Please contact the patient to request a new link.</p>
+    <button class="btn lg" onclick="closeTab()">Close</button>
+  </div>
+</div>
+<script>
+function closePage(){
+  try{window.close();}catch(e){}
+  var box=document.querySelector('#ended .box');
+  box.innerHTML='<span class="mico ok"><svg class="i"><use href="#i-shield"/></svg></span><h2>Thank you</h2><p>This session is closed. You may now close this tab.</p>';
+}
+var T="{{ token }}",iv;
+function endAccess(){clearInterval(iv);var c=document.getElementById('content');if(c)c.remove();
+  document.getElementById('ended').classList.add('show');}
+function check(){fetch('/s/'+T+'/status',{cache:'no-store'}).then(function(r){return r.json()})
+  .then(function(d){if(!d.active)endAccess()}).catch(function(){});}
+function closeTab(){window.close();setTimeout(function(){location.replace('/closed')},250);}
+iv=setInterval(check,4000);document.addEventListener('visibilitychange',check);
+</script>
+{% endblock %}

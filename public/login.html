@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in</title><link rel="icon" href="/img/dixel-logo-white.png"><link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/css/auth-theme.css?v=1"></head>
+<body data-page="login">
+<div class="auth">
+  <aside class="auth-side">
+    <div>
+      <a class="brand auth-brand" href="/login.html"><img class="logo" src="/img/dixel-logo-white.png" alt="Dixel Technologies"><span class="brand-name"></span></a>
+      <h2>Secure conversations for the Dixel team</h2>
+      <p>A private, dependable space for your team's day-to-day conversations.</p>
+      <ul class="trust-list"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Company accounts only</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Private by design</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Real-time messaging</li></ul>
+    </div>
+    <small>Access is limited to verified Dixel Technologies employees.</small>
+  </aside>
+  <main class="auth-main"><div class="auth-card">
+    <h1>Welcome back</h1><p class="sub">Sign in with your official company account.</p>
+    <div id="alert" class="alert hidden" role="status" aria-live="polite"></div>
+    <form id="form" novalidate><div class="field"><label for="email">Company email</label><input id="email" name="email" type="email" autocomplete="username" required placeholder="name@company.com"><div class="msg" role="alert"></div></div><div class="field"><label for="password">Password</label><div class="password-input"><input id="password" name="password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><div class="msg" role="alert"></div></div><button class="btn block" type="submit"><span class="spin"></span>Sign in</button></form>
+    <div class="links"><a href="/forgot.html">Forgot password?</a><a href="/signup.html">Create an account</a></div>
+  </div></main>
+</div>
+<script src="/js/common.js"></script><script src="/js/auth.js"></script>
+</body></html>
