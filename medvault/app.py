@@ -89,8 +89,22 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 app.config["MAX_CONTENT_LENGTH"] = 30 * 1024 * 1024  # 30 MB per upload
 app.secret_key = os.environ.get("SECRET_KEY") or (
     secrets.token_hex(32) if not IS_PROD else (_ for _ in ()).throw(RuntimeError("SECRET_KEY not set")))
-app.config.update(SESSION_COOKIE_NAME="medvault_session", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                  SESSION_COOKIE_SECURE=IS_PROD or os.environ.get("COOKIE_SECURE", "").lower() in ("1", "true"), PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
+app.config.update(
+    SESSION_COOKIE_NAME="medvault_session",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="None" if IS_PROD else "Lax",
+    SESSION_COOKIE_SECURE=IS_PROD or os.environ.get("COOKIE_SECURE", "").lower() in ("1", "true"),
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+)
+
+
+@app.after_request
+def allow_chat_iframe(response):
+    response.headers.pop("X-Frame-Options", None)
+    response.headers["Content-Security-Policy"] = (
+        "frame-ancestors 'self' https://dixelchat-medvault.onrender.com;"
+    )
+    return response
 csrf = CSRFProtect(app)
 limiter = Limiter(get_remote_address, app=app, default_limits=[], storage_uri="memory://")
 
