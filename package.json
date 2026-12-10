@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "create-admin": "node scripts/create-admin.js",
+    "configure-medvault-sso": "node scripts/configure-medvault-sso.js",
     "test": "node scripts/smoke-test.js",
     "test:group-avatars": "node tests/group-avatar.test.js"
   },

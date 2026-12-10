@@ -11,8 +11,49 @@ const UPSTREAM = new URL(process.env.MEDVAULT_URL || 'http://127.0.0.1:5000');
 const MEDVAULT_ORIGIN = UPSTREAM.origin;
 const SECRET = process.env.MEDVAULT_SSO_SECRET || '';
 const PUBLIC_PREFIXES = ['/s/', '/static/', '/closed', '/sso'];
+const WAKE_RETRY_DELAYS = [1000, 2000, 3000, 4000, 5000, 5000];
+const MAX_WAKE_WAIT_MS = 45000;
 
 const b64 = (b) => Buffer.from(b).toString('base64url');
+
+function checkUpstream(timeoutMs) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ready) => {
+      if (settled) return;
+      settled = true;
+      resolve(ready);
+    };
+    const isHttps = UPSTREAM.protocol === 'https:';
+    const client = isHttps ? https : http;
+    const up = client.request({
+      hostname: UPSTREAM.hostname,
+      port: UPSTREAM.port || (isHttps ? 443 : 80),
+      method: 'GET',
+      path: '/closed',
+      headers: { Connection: 'close', 'User-Agent': 'Dixel-MedVault-Readiness-Check' },
+    }, (ur) => {
+      ur.resume();
+      finish(ur.statusCode >= 200 && ur.statusCode < 400);
+    });
+    up.setTimeout(timeoutMs, () => up.destroy(new Error('MedVault readiness check timed out')));
+    up.on('error', () => finish(false));
+    up.end();
+  });
+}
+
+async function waitForUpstream() {
+  const deadline = Date.now() + MAX_WAKE_WAIT_MS;
+  for (let attempt = 0; Date.now() < deadline; attempt++) {
+    const remaining = deadline - Date.now();
+    if (await checkUpstream(Math.min(5000, remaining))) return true;
+    const delay = WAKE_RETRY_DELAYS[Math.min(attempt, WAKE_RETRY_DELAYS.length - 1)];
+    const remainingAfterCheck = deadline - Date.now();
+    if (remainingAfterCheck <= 0) break;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(delay, remainingAfterCheck)));
+  }
+  return false;
+}
 
 function signToken(user) {
   const payload = b64(JSON.stringify({
@@ -61,6 +102,7 @@ function proxy(req, res) {
       "form-action 'self'",
       "base-uri 'self'",
     ].join('; '));
+    res.setHeader('Referrer-Policy', 'strict-origin');
     ur.pipe(res);
   });
   up.on('error', () => {
@@ -79,6 +121,9 @@ async function handler(req, res) {
     if (path === '/' || path === '') {
       const user = await S.authFromToken(req.cookies[S.COOKIE]);
       if (!user) return res.redirect('/login.html');
+      if (!(await waitForUpstream())) {
+        return page(res, 503, 'MedVault is taking longer than expected to start. Please wait a moment, then try again.');
+      }
       return res.set('Cache-Control', 'no-store').redirect('/medvault/sso?t=' + encodeURIComponent(signToken(user)));
     }
     if (!PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(p))) {

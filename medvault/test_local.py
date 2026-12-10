@@ -4,6 +4,7 @@ import hmac
 import io
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -41,6 +42,40 @@ def create_sso_token(email, name):
 
 
 class LocalMedVaultTest(unittest.TestCase):
+    def test_https_upload_csrf_requires_a_same_origin_referrer(self):
+        app.config["WTF_CSRF_ENABLED"] = True
+        client = app.test_client()
+        try:
+            response = client.get(
+                "/sso",
+                query_string={"t": create_sso_token("csrf@example.test", "CSRF Test")},
+                base_url="https://medvault.test",
+                follow_redirects=True,
+            )
+            self.assertEqual(response.status_code, 200)
+
+            upload_page = client.get("/upload", base_url="https://medvault.test")
+            token = re.search(rb'name="csrf_token" value="([^"]+)"', upload_page.data)
+            self.assertIsNotNone(token)
+            form = {"csrf_token": token.group(1).decode(), "category": "lab"}
+
+            missing_referrer = client.post(
+                "/upload", data=form, base_url="https://medvault.test"
+            )
+            self.assertEqual(missing_referrer.status_code, 400)
+            self.assertIn(b"The referrer header is missing.", missing_referrer.data)
+
+            valid_referrer = client.post(
+                "/upload",
+                data=form,
+                base_url="https://medvault.test",
+                headers={"Referer": "https://medvault.test/"},
+            )
+            self.assertEqual(valid_referrer.status_code, 302)
+            self.assertEqual(valid_referrer.headers["Location"], "/upload")
+        finally:
+            app.config["WTF_CSRF_ENABLED"] = False
+
     def test_sso_upload_read_share_revoke_and_delete(self):
         self.assertTrue(LOCAL_MODE)
         self.assertEqual(redact_request_target("/sso?t=secret-token"), "/sso?<redacted>")

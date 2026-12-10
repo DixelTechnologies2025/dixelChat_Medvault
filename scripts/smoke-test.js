@@ -2,7 +2,9 @@
 // Run: npm test
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs'); const os = require('os'); const path = require('path');
+const http = require('http');
 const WebSocket = require('ws');
+const { configure: configureMedVaultSso } = require('./configure-medvault-sso');
 
 const PORT = 3190, BASE = `http://localhost:${PORT}`, DOMAIN = 'dixeltechnologies.com';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dixel-test-'));
@@ -71,6 +73,45 @@ const wsOpen = (cookie) => new Promise((res) => {
 });
 
 (async () => {
+  let readinessRequests = 0;
+  let readinessUnavailable = false;
+  let ssoRequests = 0;
+  let uploadReferer = '';
+  const medvaultUpstream = http.createServer((req, res) => {
+    if (req.url === '/closed') {
+      if (readinessUnavailable) return;
+      if (readinessRequests++ === 0) {
+        res.writeHead(503);
+        res.end('Waking up');
+        return;
+      }
+    }
+    if (req.url.startsWith('/sso')) {
+      ssoRequests++;
+      res.writeHead(503);
+      res.end('Synthetic upstream response');
+      return;
+    }
+    if (req.url === '/upload') uploadReferer = req.headers.referer || '';
+    res.writeHead(200);
+    res.end('Ready');
+  });
+  await new Promise((resolve) => medvaultUpstream.listen(0, '127.0.0.1', resolve));
+  env.MEDVAULT_URL = `http://127.0.0.1:${medvaultUpstream.address().port}`;
+
+  const configRoot = path.join(tmp, 'sso-config');
+  fs.mkdirSync(path.join(configRoot, 'medvault'), { recursive: true });
+  fs.writeFileSync(path.join(configRoot, '.env'), 'EXISTING_SETTING=preserved\nMEDVAULT_SSO_SECRET=old\n');
+  fs.writeFileSync(path.join(configRoot, 'medvault', '.env'), 'MEDVAULT_SSO_SECRET=old\n');
+  const generatedSecret = configureMedVaultSso(configRoot);
+  const chatEnv = fs.readFileSync(path.join(configRoot, '.env'), 'utf8');
+  const medvaultEnv = fs.readFileSync(path.join(configRoot, 'medvault', '.env'), 'utf8');
+  ok(Buffer.from(generatedSecret, 'base64url').length === 32 &&
+    chatEnv.includes(`MEDVAULT_SSO_SECRET=${generatedSecret}`) &&
+    medvaultEnv.includes(`MEDVAULT_SSO_SECRET=${generatedSecret}`) &&
+    chatEnv.includes('EXISTING_SETTING=preserved'),
+  'MedVault setup generates one strong shared secret without removing existing settings');
+
   const cli = spawnSync('node', ['scripts/create-admin.js', `cli-admin@${DOMAIN}`, 'CLI Admin', pw], { cwd: root, env });
   ok(cli.status === 0, 'create-admin script creates administrator');
   const server = spawn('node', ['src/server.js'], { cwd: root, env, stdio: 'ignore' });
@@ -108,13 +149,35 @@ const wsOpen = (cookie) => new Promise((res) => {
     ok((await admin.call('POST', '/api/auth/login', { email: `admin@${DOMAIN}`, password: pw })).status === 200, 'admin signs in');
     const medvaultEntry = await fetch(BASE + '/medvault/', { headers: { Cookie: admin.cookie }, redirect: 'manual' });
     ok(medvaultEntry.status === 302 && new URL(medvaultEntry.headers.get('location'), BASE).pathname === '/medvault/sso' &&
-      medvaultEntry.headers.get('content-security-policy').includes("frame-ancestors 'self'"),
-    'MedVault SSO redirect accepts the parsed chat session and can be framed');
-    const medvaultUnavailable = await fetch(BASE + '/medvault/sso?t=invalid');
-    const medvaultError = await medvaultUnavailable.text();
-    ok(medvaultUnavailable.status === 502 && medvaultError.includes('MedVault service is not running') &&
-      medvaultUnavailable.headers.get('content-security-policy').includes("frame-ancestors 'self'"),
-    'MedVault upstream failures show a readable message inside the iframe');
+      medvaultEntry.headers.get('content-security-policy').includes("frame-ancestors 'self'") &&
+      readinessRequests === 2,
+    'MedVault waits through a cold-start gateway response before issuing chat SSO');
+    const medvaultPage = await fetch(BASE + '/medvault/dashboard', { headers: { Cookie: admin.cookie } });
+    const uploadRefererValue = BASE + '/medvault/upload';
+    const medvaultUpload = await fetch(BASE + '/medvault/upload', {
+      method: 'POST',
+      headers: {
+        Cookie: admin.cookie,
+        Referer: uploadRefererValue,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: 'csrf_token=synthetic',
+    });
+    ok(medvaultPage.status === 200 && medvaultPage.headers.get('referrer-policy') === 'strict-origin' &&
+      medvaultUpload.status === 200 && uploadReferer === uploadRefererValue,
+    'MedVault upload keeps the same-origin referrer required by HTTPS CSRF protection');
+    const medvaultSsoResponse = await fetch(BASE + '/medvault/sso?t=invalid', { redirect: 'manual' });
+    ok(medvaultSsoResponse.status === 503 && ssoRequests === 1,
+      'MedVault does not replay a one-time SSO request after an upstream gateway response');
+    readinessUnavailable = true;
+    const wakeStart = Date.now();
+    const unavailableMedvault = await fetch(BASE + '/medvault/', { headers: { Cookie: admin.cookie } });
+    const wakeDuration = Date.now() - wakeStart;
+    const unavailableMessage = await unavailableMedvault.text();
+    ok(unavailableMedvault.status === 503 && unavailableMessage.includes('taking longer than expected') &&
+      wakeDuration < 50000,
+    'MedVault returns a bounded startup message before the Render gateway timeout');
+    readinessUnavailable = false;
     ok((await admin.call('POST', '/api/auth/verify', { token: 'bogus' })).status === 404, 'email verification endpoint is removed');
     ok((await a.call('GET', '/api/admin/users')).status === 401, 'non-signed-in user cannot call admin API');
     const users = (await admin.call('GET', '/api/admin/users?status=pending')).data.users;
@@ -351,6 +414,7 @@ const wsOpen = (cookie) => new Promise((res) => {
     server.kill();
     await new Promise((resolve) => server.once('exit', resolve));
   }
+  await new Promise((resolve) => medvaultUpstream.close(resolve));
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
