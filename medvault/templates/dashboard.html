@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Dashboard · MedVault{% endblock %}
-{% block nav %}<a class="navbtn" href="/chat" onclick="if(window.parent!==window){parent.postMessage('medvault:close',location.origin);return false}"><svg class="i"><use href="#i-back"/></svg>Back to chat</a>{% endblock %}
+{% block nav %}<a class="navbtn" href="/chat" onclick="if(window.parent!==window){parent.postMessage('medvault:close',location.origin);return false}"><svg class="i"><use href="#i-back"/></svg>Back</a>{% endblock %}
 {% block body %}
 <section class="hero">
   <div><p class="eyebrow">Welcome back</p><h1>{{ p.name }}</h1>
